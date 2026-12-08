@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Caisse de Solidarité</title><meta name="theme-color" content="#10224a">
+<title>Caisse de Solidarité</title><meta name="theme-color" content="#0d4a2b">
 <link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="icone-yalo-192.png"><link rel="apple-touch-icon" href="icone-yalo-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
 /* Application mobile : en-tête marine, cartes sobres, navigation en bas */
-:root{--bg:#f3f5f9;--card:#fff;--fg:#131c2e;--mute:#5c677d;--line:#e0e5ee;--accent:#1d4ed8;--on:#fff;--head:#10224a;--headfg:#fff;--gold:#f2b84b;--good:#126b43;--goodbg:#e2f4ea;--bad:#a82d1c;--badbg:#fdeae6;--soft:#eaf0fd;--font:Inter,system-ui,sans-serif;--title:"Space Grotesk",Inter,system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1120;--card:#141d31;--fg:#e8ecf5;--mute:#9aa6bf;--line:#26324d;--accent:#7aa2ff;--on:#0b1430;--head:#172b5c;--good:#6fd6a3;--goodbg:#12362a;--bad:#ffa08f;--badbg:#3d1c19;--soft:#1c2a4a;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0b1120;--card:#141d31;--fg:#e8ecf5;--mute:#9aa6bf;--line:#26324d;--accent:#7aa2ff;--on:#0b1430;--head:#172b5c;--good:#6fd6a3;--goodbg:#12362a;--bad:#ffa08f;--badbg:#3d1c19;--soft:#1c2a4a;color-scheme:dark}
+:root{--bg:#f5f6ef;--card:#fff;--fg:#14241b;--mute:#55665b;--line:#dde5da;--accent:#12643a;--on:#fff;--head:#0d4a2b;--headfg:#fff;--gold:#fcc21b;--good:#126b43;--goodbg:#e2f4ea;--bad:#a82d1c;--badbg:#fdeae6;--soft:#e6f2e8;--font:Inter,system-ui,sans-serif;--title:"Space Grotesk",Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b140f;--card:#142019;--fg:#e7efe9;--mute:#9db2a4;--line:#26382d;--accent:#6fd39a;--on:#07210f;--head:#0f4f2f;--good:#6fd6a3;--goodbg:#12362a;--bad:#ffa08f;--badbg:#3d1c19;--soft:#1b3325;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b140f;--card:#142019;--fg:#e7efe9;--mute:#9db2a4;--line:#26382d;--accent:#6fd39a;--on:#07210f;--head:#0f4f2f;--good:#6fd6a3;--goodbg:#12362a;--bad:#ffa08f;--badbg:#3d1c19;--soft:#1b3325;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font);padding-block:12px calc(96px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 main{max-width:480px;margin:auto;display:flex;flex-direction:column;gap:14px}
@@ -16,7 +16,7 @@ h1{font:700 1.3rem/1.2 var(--title);margin:0}header p{font-size:.8rem;opacity:.8
 p{margin:0}b{font-family:var(--title);font-size:1.02rem}.m{color:var(--mute);font-size:.85rem}
 .ok,.bad{font-size:.8rem;font-weight:600;border-radius:99px;padding:3px 10px;white-space:nowrap}
 .ok{color:var(--good);background:var(--goodbg)}.bad{color:var(--bad);background:var(--badbg)}p.bad{white-space:normal;border-radius:10px}
-.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 3px #10224a14}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 3px #0d4a2b14}
 .row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 .hero{border-top:4px solid var(--gold)}.big{font:700 2.2rem/1.1 var(--title);font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats .c{gap:2px}.stats strong{font:700 1.5rem var(--title)}
@@ -41,7 +41,7 @@ label{display:flex;flex-direction:column;gap:5px;font-size:.85rem;font-weight:50
 .months .f{background:var(--goodbg);border-color:var(--goodbg);color:var(--good);font-weight:600}.months .l{background:var(--badbg);border-color:var(--badbg);color:var(--bad);font-weight:600}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </style>
-<style>body{margin:0}.sm{width:auto;min-height:36px;padding:4px 10px;font-size:.8rem}</style></head><body>
+<style>body{margin:0}header{border-bottom:5px solid var(--gold)}.tabs{border-top:3px solid var(--gold)}.sm{width:auto;min-height:36px;padding:4px 10px;font-size:.8rem}</style></head><body>
 <main id="app"><p>Chargement… Une connexion internet est nécessaire.</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
