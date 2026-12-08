@@ -41,7 +41,7 @@ label{display:flex;flex-direction:column;gap:5px;font-size:.85rem;font-weight:50
 .months .f{background:var(--goodbg);border-color:var(--goodbg);color:var(--good);font-weight:600}.months .l{background:var(--badbg);border-color:var(--badbg);color:var(--bad);font-weight:600}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </style>
-<style>body{margin:0}header{border-bottom:5px solid var(--gold)}.tabs{border-top:3px solid var(--gold)}.sm{width:auto;min-height:36px;padding:4px 10px;font-size:.8rem}</style></head><body>
+<style>body{margin:0}.wa{display:block;text-align:center;text-decoration:none;font-weight:600;background:#128c4a;color:#fff;border-radius:10px;padding:11px;margin-top:4px}header{border-bottom:5px solid var(--gold)}.tabs{border-top:3px solid var(--gold)}.sm{width:auto;min-height:36px;padding:4px 10px;font-size:.8rem}</style></head><body>
 <main id="app"><p>Chargement… Une connexion internet est nécessaire.</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -97,13 +97,22 @@ function fiche(x){
  <div class="c"><b>Fête du travail</b>${line("Part",f(part(x)))}${line("Payé",f(fetePaye(i)))}${line("Reste",f(Math.max(0,part(x)-fetePaye(i))))}${line("Date limite","25 avril 2027")}</div>
  <div class="c"><b>Cotisations exceptionnelles</b>${ev||'<p class="m">Aucune pour le moment.</p>'}</div>
  <div class="c"><b>Historique daté</b>${h||'<p class="m">Aucune opération pour le moment.</p>'}</div>`}
-const fMembre=x=>`<form class="c" data-f="${x?"edit":"new"}"><b>${x?"Modifier ce membre":"Ajouter un membre"}</b><label>Nom<input name="nom" id="${x?"e":"n"}-nom" maxlength="60" required value="${x?esc(x.nom):""}"></label><label>Titre<select name="titre" id="${x?"e":"n"}-titre">${options(TITRES,x?.titre)}</select></label><label>Salarié ou non<select name="statut" id="${x?"e":"n"}-statut">${options(STATUTS,x?.statut)}</select></label><button class="p">${x?"Enregistrer":"Ajouter"}</button></form>`;
+const fMembre=x=>`<form class="c" data-f="${x?"edit":"new"}"><b>${x?"Modifier ce membre":"Ajouter un membre"}</b><label>Nom<input name="nom" id="${x?"e":"n"}-nom" maxlength="60" required value="${x?esc(x.nom):""}"></label><label>Titre<select name="titre" id="${x?"e":"n"}-titre">${options(TITRES,x?.titre)}</select></label><label>Salarié ou non<select name="statut" id="${x?"e":"n"}-statut">${options(STATUTS,x?.statut)}</select></label><label>Numéro WhatsApp (10 chiffres, facultatif)<input name="telephone" id="${x?"e":"n"}-tel" type="tel" maxlength="20" value="${x?esc(x.telephone||""):""}"></label><button class="p">${x?"Enregistrer":"Ajouter"}</button></form>`;
 
 const estMembre=()=>(user?.email||"").endsWith("@gsyalo.example");
 const annonces=()=>annErr?'<div class="c"><p class="m">Les messages sont indisponibles pour le moment.</p></div>':A.length?`<div class="c hero"><b>Messages du caissier</b>${A.map(a=>`<div><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(a.texte)}</p><div class="row"><small class="m">${new Date(a.cree_le).toLocaleDateString("fr-FR")}</small>${caissier?`<button class="sm" data-suppr="${a.id}">${ask=="a"+a.id?"Confirmer":"Supprimer"}</button>`:""}</div></div>`).join("")}</div>`:"";
 const fAnnonce=()=>`<form class="c" data-f="annonce"><b>Message à tous les enseignants</b><label>Votre message (500 caractères au plus)<textarea name="texte" id="a-texte" rows="3" maxlength="500" required style="font:inherit;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:10px"></textarea></label><button class="p">Publier le message</button></form>`;
 function fCode(){const m=estMembre(),nom=m?"code":"mot de passe",attr=m?'inputmode="numeric" pattern="[0-9]{6}" maxlength="6"':'minlength="8"';
  return `<form class="c" data-f="code"><b>Changer mon ${nom}</b><label>${m?"Code actuel":"Mot de passe actuel"}<input name="ancien" id="c-ancien" type="password" autocomplete="current-password" required></label><label>${m?"Nouveau code (6 chiffres)":"Nouveau mot de passe (8 caractères au moins)"}<input name="neuf" id="c-neuf" type="password" autocomplete="new-password" ${attr} required></label><label>Répétez-le<input name="neuf2" id="c-neuf2" type="password" autocomplete="new-password" ${attr} required></label><button>Changer</button></form>`}
+// montant à rappeler : le retard, ou, du 1er au 5, ce qui est à payer avant le 5
+function aRappeler(i){const j=new Date(),k=exigibles(),lim=new Date(2026,10+k,5);
+ const bientot=k<8&&j.getDate()<=5&&j.getMonth()==lim.getMonth()&&j.getFullYear()==lim.getFullYear();
+ return {montant:Math.max(0,5000+5000*(k+(bientot?1:0))-paye(i)),bientot}}
+function whatsapp(x){const {montant,bientot}=aRappeler(x.id);if(!montant)return"";
+ let n=(x.telephone||"").replace(/\D/g,"").replace(/^00/,"");if(n.length==10)n="225"+n;
+ const t=`Bonjour ${x.nom}, rappel de la Caisse de Solidarité GS YALO : il vous reste ${f(montant)} à payer ${bientot?"au plus tard le 5 de ce mois":"(cotisation en retard)"}. Merci. Le caissier.`;
+ return `<a class="wa" href="https://wa.me/${n}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Rappel WhatsApp${n?"":" (choisir le contact)"}</a>`}
+const listeRappels=()=>{const l=M.filter(x=>aRappeler(x.id).montant);return `<div class="c"><b>Rappels à envoyer</b>${l.map(x=>`<div>${line(esc(x.nom),f(aRappeler(x.id).montant))}${whatsapp(x)}</div>`).join("")||'<p class="m">Tout le monde est à jour.</p>'}</div>`};
 function render(){
  const head=`<header><div><h1>Caisse de Solidarité</h1><p>Saison 2026–2027</p></div>${user?`<nav><button data-a="out">Se déconnecter</button></nav>`:""}</header>`;
  const note=msg?`<div class="c" role="status"><p>${esc(msg)}</p></div>`:"";
@@ -113,9 +122,9 @@ function render(){
  if(!caissier){const x=M[0];$app.innerHTML=h+annonces()+(x?fiche(x)+fCode():`<div class="c"><p>Votre compte n'est pas encore relié à une fiche. Contactez le caissier.</p></div>`)+`<button data-a="reload">Actualiser</button>`;return}
  h+=`<nav class="tabs" aria-label="Sections">${[["home","Accueil"],["m","Membres"],["l","Prêts"],["ev","Événements"],["ft","Fête"]].map(([k,l])=>`<button data-tab="${k}" aria-pressed="${tab==k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${l}</button>`).join("")}</nav>`;
  const vide='<div class="c"><p>Ajoutez d\'abord un membre dans l\'onglet Membres.</p></div>';
- if(tab=="m")h+=(M.length?`<div class="c">${M.map(x=>`<button data-m="${x.id}" class="member" aria-pressed="${who==x.id}"><span class="av">${esc(x.nom.slice(0,2).toUpperCase())}</span><span>${esc(x.nom)}<br><small class="m">${qui(x)}</small></span>${status(x.id)}</button>`).join("")}</div>`+fMembre(membre(who))+fiche(membre(who)):"")+fMembre(null);
+ if(tab=="m")h+=(M.length?`<div class="c">${M.map(x=>`<button data-m="${x.id}" class="member" aria-pressed="${who==x.id}"><span class="av">${esc(x.nom.slice(0,2).toUpperCase())}</span><span>${esc(x.nom)}<br><small class="m">${qui(x)}</small></span>${status(x.id)}</button>`).join("")}</div>`+(whatsapp(membre(who))?`<div class="c"><b>Rappel à ${esc(membre(who).nom)}</b>${whatsapp(membre(who))}</div>`:"")+fMembre(membre(who))+fiche(membre(who)):"")+fMembre(null);
  else if(!M.length)h+=vide;
- else if(tab=="home"){const r=M.filter(x=>retard(x.id)).length;h+=`<div class="c hero"><span class="m">Argent disponible en caisse</span><span class="big">${f(caisse())}</span>${line("Cotisations reçues",f(somme("cotisation")))}${line("Prêts non remboursés",f(somme("pret")-somme("remboursement")))}</div><div class="stats"><div class="c"><span class="m">À jour</span><strong>${M.length-r}</strong></div><div class="c"><span class="m">En retard</span><strong>${r}</strong></div></div>`+saisie("cotisation","Enregistrer une cotisation","Valider le paiement")+fAnnonce()+annonces()+fCode()}
+ else if(tab=="home"){const r=M.filter(x=>retard(x.id)).length;h+=`<div class="c hero"><span class="m">Argent disponible en caisse</span><span class="big">${f(caisse())}</span>${line("Cotisations reçues",f(somme("cotisation")))}${line("Prêts non remboursés",f(somme("pret")-somme("remboursement")))}</div><div class="stats"><div class="c"><span class="m">À jour</span><strong>${M.length-r}</strong></div><div class="c"><span class="m">En retard</span><strong>${r}</strong></div></div>`+saisie("cotisation","Enregistrer une cotisation","Valider le paiement")+listeRappels()+fAnnonce()+annonces()+fCode()}
  else if(tab=="l")h+=`<p class="m">Disponible : ${f(caisse())}. Il faut être à jour pour emprunter. Sans intérêt, sans délai.</p>`+saisie("pret","Accorder un prêt","Accorder le prêt")+saisie("remboursement","Enregistrer un remboursement","Valider le remboursement")+`<div class="c"><b>Prêts en cours</b>${M.filter(x=>pret(x.id)).map(x=>line(esc(x.nom),f(pret(x.id)))).join("")||'<p class="m">Aucun prêt en cours.</p>'}</div>`;
  else if(tab=="ft")h+=`<div class="c"><b>Fête du travail</b>${line("Reçu",f(somme("fete"))+" / "+f(M.reduce((a,x)=>a+part(x),0)))}${line("Date limite","25 avril 2027")}<p class="m">Compté à part de la caisse.</p></div>`+saisie("fete","Enregistrer un paiement","Valider le paiement")+`<div class="c">${M.map(x=>line(esc(x.nom),f(fetePaye(x.id))+" / "+f(part(x)))).join("")}</div>`;
  else h+=`<form class="c" data-f="event"><b>Nouvel événement</b><label>Type<select name="t" id="ev-t">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v[0]} (${f(v[1])})</option>`).join("")}</select></label>${choix("ev-i",who)}${champDate("ev-d")}<button class="p">Créer l'événement</button></form>`
@@ -131,7 +140,7 @@ async function lancer(fn){if(busy)return;busy=true;try{await fn()}catch(e){msg="
 document.addEventListener("submit",ev=>{ev.preventDefault();const F=ev.target,k=F.dataset.f,v=Object.fromEntries(new FormData(F));
  lancer(async()=>{msg="";ask=null;
   if(k=="login"){const {data,error}=await db.auth.signInWithPassword({email:identifiant(v.email),password:v.pw});if(error){msg="Connexion refusée. Vérifiez le numéro, le code et internet.";return}user=data.user;await charger();return}
-  if(k=="new"||k=="edit"){const row={nom:v.nom.trim(),titre:v.titre,statut:v.statut};if(!row.nom){msg="Saisissez un nom.";return}
+  if(k=="new"||k=="edit"){const row={nom:v.nom.trim(),titre:v.titre,statut:v.statut,telephone:v.telephone.trim()||null};if(!row.nom){msg="Saisissez un nom.";return}
    await agir(k=="new"?db.from("membres").insert(row):db.from("membres").update(row).eq("id",who),k=="new"?"Membre ajouté.":"Membre modifié.");scrollTo(0,0);return}
   if(k=="annonce"){const t=v.texte.trim();if(!t){msg="Écrivez un message.";return}await agir(db.from("messages").insert({texte:t}),"Message publié.");scrollTo(0,0);return}
   if(k=="code"){scrollTo(0,0);
