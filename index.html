@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Caisse de Solidarité</title><meta name="theme-color" content="#10224a">
-<link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="icone-yallo-192.png"><link rel="apple-touch-icon" href="icone-yallo-192.png">
+<link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="icone-yalo-192.png"><link rel="apple-touch-icon" href="icone-yalo-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
 /* Application mobile : en-tête marine, cartes sobres, navigation en bas */
@@ -54,6 +54,8 @@ const OPS={cotisation:"Cotisation",fete:"Fête du travail",pret:"Prêt reçu",re
 const MOIS=["Oct","Nov","Déc","Jan","Fév","Mar","Avr","Mai"],NOM_MOIS=["octobre","novembre","décembre","janvier","février","mars","avril","mai","juin"];
 const ICON={home:"M3 11l9-7 9 7M5 10v10h14V10",m:"M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3 3 0 010 6M18 14c2.5.5 3.500 3 3.500 6",l:"M3 7h18v10H3zM12 14.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z",ev:"M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",ft:"M12 3l2.700 5.600 6.100.800-4.500 4.200 1.100 6.100L12 16.800l-5.400 2.900 1.100-6.100-4.500-4.200 6.100-.800z"};
 let user=null,caissier=false,M=[],O=[],E=[],P=[],tab="home",who=null,msg="",busy=false,ask=null,loadErr="";
+// un numéro de téléphone devient un identifiant interne : aucun SMS ni e-mail n'est envoyé
+const identifiant=s=>{s=s.trim();if(s.includes("@"))return s.toLowerCase();let n=s.replace(/\D/g,"").replace(/^(00225|225)(?=\d{10}$)/,"");return n+"@gsyalo.example"};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const f=n=>n.toLocaleString("fr-FR")+" F";
 const auj=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
@@ -98,7 +100,7 @@ const fMembre=x=>`<form class="c" data-f="${x?"edit":"new"}"><b>${x?"Modifier ce
 function render(){
  const head=`<header><div><h1>Caisse de Solidarité</h1><p>Saison 2026–2027</p></div>${user?`<nav><button data-a="out">Se déconnecter</button></nav>`:""}</header>`;
  const note=msg?`<div class="c" role="status"><p>${esc(msg)}</p></div>`:"";
- if(!user){$app.innerHTML=head+note+`<form class="c" data-f="login"><b>Connexion</b><label>E-mail<input name="email" id="email" type="email" autocomplete="username" required></label><label>Mot de passe<input name="pw" id="pw" type="password" autocomplete="current-password" required></label><button class="p">Entrer</button></form>`;return}
+ if(!user){$app.innerHTML=head+note+`<form class="c" data-f="login"><b>Connexion</b><label>Numéro de téléphone (le caissier peut mettre son e-mail)<input name="email" id="email" type="text" autocomplete="username" autocapitalize="off" required></label><label>Code secret ou mot de passe<input name="pw" id="pw" type="password" autocomplete="current-password" required></label><button class="p">Entrer</button></form>`;return}
  let h=head+note;
  if(loadErr){$app.innerHTML=h+`<div class="c"><p class="bad">${esc(loadErr)}</p><button data-a="reload">Réessayer</button></div>`;return}
  if(!caissier){const x=M[0];$app.innerHTML=h+(x?fiche(x):`<div class="c"><p>Votre compte n'est pas encore relié à une fiche. Contactez le caissier.</p></div>`)+`<button data-a="reload">Actualiser</button>`;return}
@@ -121,7 +123,7 @@ async function lancer(fn){if(busy)return;busy=true;try{await fn()}catch(e){msg="
 
 document.addEventListener("submit",ev=>{ev.preventDefault();const F=ev.target,k=F.dataset.f,v=Object.fromEntries(new FormData(F));
  lancer(async()=>{msg="";ask=null;
-  if(k=="login"){const {data,error}=await db.auth.signInWithPassword({email:v.email.trim(),password:v.pw});if(error){msg="Connexion refusée. Vérifiez l'e-mail, le mot de passe et internet.";return}user=data.user;await charger();return}
+  if(k=="login"){const {data,error}=await db.auth.signInWithPassword({email:identifiant(v.email),password:v.pw});if(error){msg="Connexion refusée. Vérifiez le numéro, le code et internet.";return}user=data.user;await charger();return}
   if(k=="new"||k=="edit"){const row={nom:v.nom.trim(),titre:v.titre,statut:v.statut};if(!row.nom){msg="Saisissez un nom.";return}
    await agir(k=="new"?db.from("membres").insert(row):db.from("membres").update(row).eq("id",who),k=="new"?"Membre ajouté.":"Membre modifié.");scrollTo(0,0);return}
   await charger();if(loadErr)return; // montants à jour avant de contrôler
