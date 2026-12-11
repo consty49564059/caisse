@@ -53,7 +53,7 @@ const TYPES={naissance:["Naissance",1000],deces:["Décès",5000],mariage:["Maria
 const OPS={cotisation:"Cotisation",fete:"Fête du travail",pret:"Prêt reçu",remboursement:"Remboursement"};
 const MOIS=["Oct","Nov","Déc","Jan","Fév","Mar","Avr","Mai"],NOM_MOIS=["octobre","novembre","décembre","janvier","février","mars","avril","mai","juin"];
 const ICON={home:"M3 11l9-7 9 7M5 10v10h14V10",m:"M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3 3 0 010 6M18 14c2.5.5 3.500 3 3.500 6",l:"M3 7h18v10H3zM12 14.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z",ev:"M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",ft:"M12 3l2.700 5.600 6.100.800-4.500 4.200 1.100 6.100L12 16.800l-5.400 2.900 1.100-6.100-4.500-4.200 6.100-.800z"};
-let user=null,caissier=false,M=[],O=[],E=[],P=[],tab="home",who=null,msg="",busy=false,ask=null,loadErr="",A=[],annErr=false,pushEtat="";
+let user=null,caissier=false,M=[],O=[],E=[],P=[],tab="home",who=null,msg="",busy=false,ask=null,loadErr="",A=[],annErr=false,pushEtat="",PARAM={},payer=null;
 // un numéro de téléphone devient un identifiant interne : aucun SMS ni e-mail n'est envoyé
 const identifiant=s=>{s=s.trim();if(s.includes("@"))return s.toLowerCase();let n=s.replace(/\D/g,"").replace(/^(00225|225)(?=\d{10}$)/,"");return n+"@gsyalo.example"};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -84,6 +84,7 @@ async function charger(){
  if(!membre(who))who=M[0]?.id??null;
  const a=await db.from("messages").select("*").order("cree_le",{ascending:false});
  annErr=!!a.error;A=a.error?[]:a.data;
+ const pr=await db.from("parametres").select("*");PARAM=pr.error?{}:Object.fromEntries(pr.data.map(r=>[r.cle,r.valeur]));
  pushEtat=await pushVerif();
 }
 function fiche(x){
@@ -114,6 +115,14 @@ async function pushActiver(){
  }catch(e){msg="Activation impossible sur ce téléphone."}}
 async function pushRetirer(complet){try{const reg=await navigator.serviceWorker.getRegistration(),s=reg&&await reg.pushManager.getSubscription();if(s){await db.from("push_abonnements").delete().eq("endpoint",s.endpoint);if(complet)await s.unsubscribe()}}catch(e){}if(complet){pushEtat="inactif";msg="Notifications désactivées sur ce téléphone."}}
 const notifCard=()=>pushEtat=="non"?'<div class="c"><b>Rappels automatiques</b><p class="m">Ce téléphone ou ce navigateur ne permet pas les notifications. Ouvrez l\'application avec Chrome sur Android.</p></div>':`<div class="c"><b>Rappels automatiques</b><p class="m">${pushEtat=="actif"?"Activés sur ce téléphone ✅":"Recevez un rappel le 2 de chaque mois, avant la date limite du 5."}</p><button data-a="${pushEtat=="actif"?"pushoff":"pushon"}" class="${pushEtat=="actif"?"":"p"}">${pushEtat=="actif"?"Désactiver":"Activer les notifications"}</button></div>`;
+const MODES=["Wave","Orange Money","MTN Money","Moov Money","Espèces"];
+function payerCard(x){const i=x.id,rc=Math.max(0,45000-paye(i)),rf=Math.max(0,part(x)-fetePaye(i));if(!rc&&!rf)return"";
+ const info=PARAM.moyens_paiement?`<p style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text"><b>Où envoyer l'argent :</b><br>${esc(PARAM.moyens_paiement)}</p>`:'<p class="m">Le caissier n\'a pas encore indiqué où envoyer l\'argent. Vous pouvez quand même le prévenir.</p>';
+ let h=`<div class="c"><b>Payer</b><p class="m">Choisissez ce que vous voulez payer. L'argent va au caissier : il enregistrera votre paiement après vérification.</p>${rc?`<button data-pay="cot" class="${payer=="cot"?"":"p"}" aria-pressed="${payer=="cot"}">Payer ma cotisation du mois</button>`:""}${rf?`<button data-pay="fete" class="${payer=="fete"?"":"p"}" aria-pressed="${payer=="fete"}">Payer ma fête du travail</button>`:""}</div>`;
+ if(payer=="cot"&&rc||payer=="fete"&&rf){const reste=payer=="cot"?rc:rf,def=payer=="cot"?Math.min(reste,Math.max(retard(i),5000)):reste;
+  h+=`<form class="c" data-f="payer"><b>${payer=="cot"?"Cotisation du mois":"Fête du travail"}</b>${line("Il vous reste",f(reste))}${info}<label>Montant envoyé (F)<input name="n" id="pay-n" type="number" inputmode="numeric" min="1" max="${reste}" step="1" value="${def}" required></label><label>Moyen utilisé<select name="mode" id="pay-mode">${MODES.map(m=>`<option>${m}</option>`).join("")}</select></label><button class="p">J'ai payé : prévenir le caissier sur WhatsApp</button></form>`}
+ return h}
+const fParam=()=>`<form class="c" data-f="param"><b>Informations de paiement pour les membres</b><label>Votre numéro WhatsApp (10 chiffres)<input name="tel" id="p-tel" type="tel" maxlength="20" value="${esc(PARAM.tel_caissier||"")}"></label><label>Où les membres doivent envoyer l'argent (300 caractères au plus)<textarea name="moyens" id="p-moyens" rows="3" maxlength="300" placeholder="Ex : Wave au 07 00 00 00 00, au nom de ..." style="font:inherit;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:10px">${esc(PARAM.moyens_paiement||"")}</textarea></label><button class="p">Enregistrer</button></form>`;
 const estMembre=()=>(user?.email||"").endsWith("@gsyalo.example");
 const annonces=()=>annErr?'<div class="c"><p class="m">Les messages sont indisponibles pour le moment.</p></div>':A.length?`<div class="c hero"><b>Messages du caissier</b>${A.map(a=>`<div><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(a.texte)}</p><div class="row"><small class="m">${new Date(a.cree_le).toLocaleDateString("fr-FR")}</small>${caissier?`<button class="sm" data-suppr="${a.id}">${ask=="a"+a.id?"Confirmer":"Supprimer"}</button>`:""}</div></div>`).join("")}</div>`:"";
 const fAnnonce=()=>`<form class="c" data-f="annonce"><b>Message à tous les enseignants</b><label>Votre message (500 caractères au plus)<textarea name="texte" id="a-texte" rows="3" maxlength="500" required style="font:inherit;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:10px"></textarea></label><button class="p">Publier le message</button></form>`;
@@ -138,12 +147,12 @@ function render(){
  if(!user){$app.innerHTML=head+note+`<form class="c" data-f="login"><b>Connexion</b><label>Numéro de téléphone (le caissier peut mettre son e-mail)<input name="email" id="email" type="text" autocomplete="username" autocapitalize="off" required></label><label>Code secret ou mot de passe<input name="pw" id="pw" type="password" autocomplete="current-password" required></label><button class="p">Entrer</button></form>`;return}
  let h=head+note;
  if(loadErr){$app.innerHTML=h+`<div class="c"><p class="bad">${esc(loadErr)}</p><button data-a="reload">Réessayer</button></div>`;return}
- if(!caissier){const x=M[0];$app.innerHTML=h+annonces()+notifCard()+(x?fiche(x)+fCode():`<div class="c"><p>Votre compte n'est pas encore relié à une fiche. Contactez le caissier.</p></div>`)+`<button data-a="reload">Actualiser</button>`;return}
+ if(!caissier){const x=M[0];$app.innerHTML=h+annonces()+notifCard()+(x?payerCard(x)+fiche(x)+fCode():`<div class="c"><p>Votre compte n'est pas encore relié à une fiche. Contactez le caissier.</p></div>`)+`<button data-a="reload">Actualiser</button>`;return}
  h+=`<nav class="tabs" aria-label="Sections">${[["home","Accueil"],["m","Membres"],["l","Prêts"],["ev","Événements"],["ft","Fête"]].map(([k,l])=>`<button data-tab="${k}" aria-pressed="${tab==k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${l}</button>`).join("")}</nav>`;
  const vide='<div class="c"><p>Ajoutez d\'abord un membre dans l\'onglet Membres.</p></div>';
  if(tab=="m")h+=(M.length?`<div class="c">${M.map(x=>`<button data-m="${x.id}" class="member" aria-pressed="${who==x.id}"><span class="av">${esc(x.nom.slice(0,2).toUpperCase())}</span><span>${esc(x.nom)}<br><small class="m">${qui(x)}</small></span>${status(x.id)}</button>`).join("")}</div>`+(whatsapp(membre(who))?`<div class="c"><b>Rappel à ${esc(membre(who).nom)}</b>${whatsapp(membre(who))}</div>`:"")+fMembre(membre(who))+fiche(membre(who)):"")+fMembre(null);
  else if(!M.length)h+=vide;
- else if(tab=="home"){const r=M.filter(x=>retard(x.id)).length;h+=`<div class="c hero"><span class="m">Argent disponible en caisse</span><span class="big">${f(caisse())}</span>${line("Cotisations reçues",f(somme("cotisation")))}${line("Prêts non remboursés",f(somme("pret")-somme("remboursement")))}</div><div class="stats"><div class="c"><span class="m">À jour</span><strong>${M.length-r}</strong></div><div class="c"><span class="m">En retard</span><strong>${r}</strong></div></div>`+saisie("cotisation","Enregistrer une cotisation","Valider le paiement")+listeRappels()+fAnnonce()+annonces()+notifCard()+fCode()}
+ else if(tab=="home"){const r=M.filter(x=>retard(x.id)).length;h+=`<div class="c hero"><span class="m">Argent disponible en caisse</span><span class="big">${f(caisse())}</span>${line("Cotisations reçues",f(somme("cotisation")))}${line("Prêts non remboursés",f(somme("pret")-somme("remboursement")))}</div><div class="stats"><div class="c"><span class="m">À jour</span><strong>${M.length-r}</strong></div><div class="c"><span class="m">En retard</span><strong>${r}</strong></div></div>`+saisie("cotisation","Enregistrer une cotisation","Valider le paiement")+listeRappels()+fParam()+fAnnonce()+annonces()+notifCard()+fCode()}
  else if(tab=="l")h+=`<p class="m">Disponible : ${f(caisse())}. Il faut être à jour pour emprunter. Sans intérêt, sans délai.</p>`+saisie("pret","Accorder un prêt","Accorder le prêt")+saisie("remboursement","Enregistrer un remboursement","Valider le remboursement")+`<div class="c"><b>Prêts en cours</b>${M.filter(x=>pret(x.id)).map(x=>line(esc(x.nom),f(pret(x.id)))).join("")||'<p class="m">Aucun prêt en cours.</p>'}</div>`;
  else if(tab=="ft")h+=`<div class="c"><b>Fête du travail</b>${line("Reçu",f(somme("fete"))+" / "+f(M.reduce((a,x)=>a+part(x),0)))}${line("Date limite","25 avril 2027")}<p class="m">Compté à part de la caisse.</p></div>`+saisie("fete","Enregistrer un paiement","Valider le paiement")+`<div class="c">${M.map(x=>line(esc(x.nom),f(fetePaye(x.id))+" / "+f(part(x)))).join("")}</div>`;
  else h+=`<form class="c" data-f="event"><b>Nouvel événement</b><label>Type<select name="t" id="ev-t">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v[0]} (${f(v[1])})</option>`).join("")}</select></label>${choix("ev-i",who)}${champDate("ev-d")}<button class="p">Créer l'événement</button></form>`
@@ -157,10 +166,18 @@ async function agir(requete,ok){
 async function lancer(fn){if(busy)return;busy=true;try{await fn()}catch(e){msg="Problème de connexion. Vérifiez internet, puis actualisez avant de recommencer."}busy=false;render()}
 
 document.addEventListener("submit",ev=>{ev.preventDefault();const F=ev.target,k=F.dataset.f,v=Object.fromEntries(new FormData(F));
+ if(k=="payer"){const x=M[0],reste=payer=="fete"?Math.max(0,part(x)-fetePaye(x.id)):Math.max(0,45000-paye(x.id)),n=+v.n;msg="";
+  if(!Number.isInteger(n)||n<=0||n>reste){msg=`Saisissez un montant entier, au plus ${f(reste)}.`;render();scrollTo(0,0);return}
+  let t=(PARAM.tel_caissier||"").replace(/\D/g,"").replace(/^00/,"");if(t.length==10)t="225"+t;
+  const texte=`Bonjour, c'est ${x.nom}. J'ai envoyé ${f(n)} pour ${payer=="fete"?"la fête du travail":"ma cotisation mensuelle"} par ${MODES.includes(v.mode)?v.mode:"?"}, le ${jour(auj())}. Merci de l'enregistrer dans la caisse.`;
+  window.open(`https://wa.me/${t}?text=${encodeURIComponent(texte)}`,"_blank");payer=null;msg="WhatsApp s'ouvre avec votre message : appuyez sur envoyer. Le caissier enregistrera votre paiement après vérification.";render();scrollTo(0,0);return}
  lancer(async()=>{msg="";ask=null;
   if(k=="login"){const {data,error}=await db.auth.signInWithPassword({email:identifiant(v.email),password:v.pw});if(error){msg="Connexion refusée. Vérifiez le numéro, le code et internet.";return}user=data.user;await charger();return}
   if(k=="new"||k=="edit"){const row={nom:v.nom.trim(),titre:v.titre,statut:v.statut,telephone:v.telephone.trim()||null};if(!row.nom){msg="Saisissez un nom.";return}
    await agir(k=="new"?db.from("membres").insert(row):db.from("membres").update(row).eq("id",who),k=="new"?"Membre ajouté.":"Membre modifié.");scrollTo(0,0);return}
+  if(k=="param"){const tel=v.tel.trim(),mo=v.moyens.trim();if(tel&&tel.replace(/\D/g,"").length<10){msg="Numéro WhatsApp : au moins 10 chiffres.";return}
+   const ops=[["tel_caissier",tel],["moyens_paiement",mo]],r=await Promise.all(ops.map(([c,val])=>val?db.from("parametres").upsert({cle:c,valeur:val},{onConflict:"cle"}):db.from("parametres").delete().eq("cle",c)));
+   const e=r.find(x=>x.error);if(e){msg="Non enregistré : "+e.error.message+" (le script parametres.sql a-t-il été exécuté ?)";return}await charger();msg="Informations de paiement enregistrées.";scrollTo(0,0);return}
   if(k=="annonce"){const t=v.texte.trim();if(!t){msg="Écrivez un message.";return}await agir(db.from("messages").insert({texte:t}),"Message publié.");scrollTo(0,0);return}
   if(k=="code"){scrollTo(0,0);
    if(v.neuf!==v.neuf2){msg="Les deux nouvelles saisies sont différentes.";return}
@@ -181,13 +198,14 @@ document.addEventListener("submit",ev=>{ev.preventDefault();const F=ev.target,k=
 
 document.addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b||b.closest("form"))return;const d=b.dataset;
  lancer(async()=>{msg="";if(!d.del&&!d.suppr)ask=null;
-  if(d.a=="out"){await pushRetirer(false);await db.auth.signOut();user=null;caissier=false;M=[];O=[];E=[];P=[];who=null;tab="home";A=[]}
+  if(d.a=="out"){await pushRetirer(false);await db.auth.signOut();user=null;caissier=false;M=[];O=[];E=[];P=[];who=null;tab="home";A=[];payer=null;PARAM={}}
   else if(d.a=="reload")await charger();
   else if(d.a=="pushon")await pushActiver();
   else if(d.a=="pushoff")await pushRetirer(true);
   else if(d.suppr){if(ask!="a"+d.suppr){ask="a"+d.suppr;return}ask=null;await agir(db.from("messages").delete().eq("id",+d.suppr),"Message supprimé.");scrollTo(0,0)}
   else if(d.tab){tab=d.tab;await charger()}
   else if(d.m)who=+d.m;
+  else if(d.pay)payer=payer==d.pay?null:d.pay;
   else if(d.del){if(ask!="o"+d.del){ask="o"+d.del;return}ask=null;const o=O.find(o=>o.id==d.del);
    if(o.type=="pret"&&pret(o.membre_id)<o.montant){msg="Supprimez d'abord les remboursements de ce prêt.";scrollTo(0,0);return}
    await agir(db.from("operations").delete().eq("id",o.id),"Opération supprimée.");scrollTo(0,0)}
